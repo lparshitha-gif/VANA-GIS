@@ -16,7 +16,9 @@ DB=ROOT/"vana.db"
 UPLOAD=ROOT/"static/uploads"
 UPLOAD.mkdir(parents=True,exist_ok=True)
 app=Flask(__name__)
-app.secret_key=os.environ.get("VANA_SECRET","dev-only-change-before-deployment")
+app.secret_key = os.environ.get("VANA_SECRET")
+if not app.secret_key:
+    raise RuntimeError("VANA_SECRET environment variable is required.")
 if os.environ.get("VANA_TRUST_PROXY","0")=="1":
     app.wsgi_app=ProxyFix(app.wsgi_app,x_proto=1)
 app.config["MAX_CONTENT_LENGTH"]=12*1024*1024
@@ -57,12 +59,18 @@ def init():
         for column in ("state","district","locality"):
             if column not in columns:
                 c.execute(f"ALTER TABLE applications ADD COLUMN {column} TEXT")
-        for name,username,password,role in [
-          ("Demo Citizen","citizen","citizen123","citizen"),
-          ("Demo Officer","officer","officer123","officer")]:
-            if not c.execute("SELECT id FROM users WHERE username=?",(username,)).fetchone():
-                c.execute("INSERT INTO users(name,username,password,role) VALUES(?,?,?,?)",
-                          (name,username,generate_password_hash(password),role))
+        if os.environ.get("VANA_CREATE_DEMO_USERS") == "1":
+    for name, username, password, role in [
+        ("Demo Citizen", "citizen", "citizen123", "citizen"),
+        ("Demo Officer", "officer", "officer123", "officer")
+    ]:
+        if not c.execute(
+            "SELECT id FROM users WHERE username=?", (username,)
+        ).fetchone():
+            c.execute(
+                "INSERT INTO users(name,username,password,role) VALUES(?,?,?,?)",
+                (name, username, generate_password_hash(password), role)
+            )
 
 @app.after_request
 def set_security_headers(response):
