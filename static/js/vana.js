@@ -4,10 +4,12 @@ function addMapLayers(map,overlays){
   const imagery=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community",maxZoom:19});
   const streets=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:19});
   L.control.layers({"Satellite imagery (not live)":imagery,"Street map":streets},overlays||{},{collapsed:true}).addTo(map);
-  imagery.addTo(map);
+  L.control.scale({metric:true,imperial:false}).addTo(map);
+  streets.addTo(map);
 }
 function escapeMapHtml(value){return String(value==null?"":value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));}
 function siteStatusColor(status){
+  if(status==="Under review")return "#376caa";
   if(status==="Approved")return "#2176ae";
   if(status==="Rejected")return "#c7473b";
   if(status==="More information required")return "#8055a5";
@@ -70,54 +72,96 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(applyMap){
       const latitude=document.getElementById("lat"),longitude=document.getElementById("lng");
       const locationConfirmed=document.getElementById("locationConfirmed");
+      const coordinateReadout=document.getElementById("selectedCoordinates");
       const map=L.map(applyMap).setView([22.9734,78.6569],5);
       addMapLayers(map);
       let marker=null;
+      let locationSynced=false;
       const screen=()=>{
         const status=document.getElementById("gisStatus");
         status.className="gis-status neutral";
         status.textContent="Eligibility is unknown: verified government GIS layers are not connected. An authorized officer must check the confirmed pin against official boundaries and rules.";
       };
       const initialLat=Number(latitude.value),initialLng=Number(longitude.value);
-      if(latitude.value&&longitude.value&&Number.isFinite(initialLat)&&Number.isFinite(initialLng)){
-        const initialPoint=L.latLng(initialLat,initialLng);
-        map.setView(initialPoint,16);
-        marker=L.marker(initialPoint).addTo(map).bindPopup("Previously selected tree location — verify it is still accurate");
+      if(latitude.value&&longitude.value&&Number.isFinite(initialLat)&&Number.isFinite(initialLng)&&Math.abs(initialLat)<=90&&Math.abs(initialLng)<=180){
+          const initialPoint=L.latLng(initialLat,initialLng);
+          map.setView(initialPoint,17);
+          marker=L.marker(initialPoint).addTo(map).bindPopup("Previously selected tree location — verify it is still accurate<br>Latitude, longitude: "+initialLat.toFixed(6)+", "+initialLng.toFixed(6));
+        locationSynced=true;
+        coordinateReadout.textContent="Selected pin: "+initialLat.toFixed(6)+", "+initialLng.toFixed(6);
         screen();
       }
       const updateLocation=(point,label)=>{
         if(!marker)marker=L.marker(point).addTo(map);
         else marker.setLatLng(point);
-        marker.bindPopup(escapeMapHtml(label||"Tree location — confirm this is the exact tree point"));
+        const coords=point.lat.toFixed(6)+", "+point.lng.toFixed(6);
+        marker.bindPopup(escapeMapHtml(label||"Tree location")+"<br>Latitude, longitude: "+escapeMapHtml(coords));
         latitude.value=point.lat.toFixed(6);longitude.value=point.lng.toFixed(6);
+        coordinateReadout.textContent="Selected pin: "+coords;
+        locationSynced=true;
         locationConfirmed.checked=false;invalidateApplicationReview();screen();
+        map.invalidateSize();
       };
       const clearLocationPin=()=>{
         if(marker){map.removeLayer(marker);marker=null;}
         latitude.value="";longitude.value="";locationConfirmed.checked=false;
+        locationSynced=false;coordinateReadout.textContent="No tree location selected yet.";
         invalidateApplicationReview();
         document.getElementById("gisStatus").textContent="Address changed. Search again or click the map to set the tree location.";
       };
+      document.getElementById("setCoordinates").addEventListener("click",()=>{
+        const latText=latitude.value.trim(),lngText=longitude.value.trim();
+        const lat=Number(latText),lng=Number(lngText),status=document.getElementById("gisStatus");
+        if(!latText||!lngText||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+          locationSynced=false;
+          status.className="gis-status warning";
+          status.textContent="Enter a valid latitude from -90 to 90 and longitude from -180 to 180.";
+          return;
+        }
+        const point=L.latLng(lat,lng);
+        map.setView(point,17);
+        updateLocation(point,"Exact coordinates selected — verify this is the tree location");
+      });
+      [latitude,longitude].forEach(input=>input.addEventListener("input",()=>{
+        locationSynced=false;locationConfirmed.checked=false;invalidateApplicationReview();
+        const status=document.getElementById("gisStatus");
+        status.className="gis-status neutral";
+        status.textContent="Coordinates changed. Show them on the map, then confirm the pin.";
+      }));
       map.on("click",event=>updateLocation(event.latlng));
+      document.getElementById("applicationForm").addEventListener("submit",event=>{
+        if(!locationSynced){
+          event.preventDefault();
+          const status=document.getElementById("gisStatus");
+          status.className="gis-status warning";
+          status.textContent="Show the entered coordinates on the map and confirm the pin before submitting.";
+          document.getElementById("applyMap").scrollIntoView({behavior:"smooth",block:"center"});
+        }
+      });
       ["state","district","locality"].forEach(id=>document.getElementById(id).addEventListener("input",()=>{
         clearLocationPin();document.getElementById("addressResults").replaceChildren();
       }));
-      window.vanaSetLocation=(lat,lng)=>{const point=L.latLng(lat,lng);map.setView(point,16);updateLocation(point,"Device location — verify it is at the tree");};
-      window.vanaSetAddressLocation=(lat,lng,label,zoom)=>{
-        const point=L.latLng(lat,lng);map.setView(point,Math.max(5,Math.min(18,zoom||15)));
+      window.vanaSetLocation=(lat,lng)=>{const point=L.latLng(lat,lng);map.setView(point,17);updateLocation(point,"Device location — verify it is at the tree");};
+      window.vanaSetAddressLocation=(lat,lng,label)=>{
+        const point=L.latLng(lat,lng);map.setView(point,17);
         updateLocation(point,label);
       };
     }
     const detailMap=document.getElementById("detailMap");
     if(detailMap){
       const lat=Number(detailMap.dataset.lat),lng=Number(detailMap.dataset.lng),radius=Number(detailMap.dataset.radius),approved=detailMap.dataset.status==="Approved";
-      const map=L.map(detailMap).setView([lat,lng],17);
-      addMapLayers(map);
-      const siteMarker=L.circleMarker([lat,lng],{radius:8,color:"#fff",weight:2,fillColor:siteStatusColor(detailMap.dataset.status),fillOpacity:.95}).addTo(map);
-      siteMarker.bindPopup("Application site: "+escapeMapHtml(detailMap.dataset.status));
-      if(approved&&radius)L.circle([lat,lng],{radius,color:"#16803c",weight:3,fillColor:"#35a853",fillOpacity:.18}).addTo(map).bindPopup("Officer-approved application radius: "+radius+" metres. This is not a forest boundary.");
-      const treeLats=JSON.parse(detailMap.dataset.trees||"[]"),treeLngs=JSON.parse(detailMap.dataset.treeLngs||"[]"),treeCodes=JSON.parse(detailMap.dataset.treeCodes||"[]");
-      treeLats.forEach((treeLat,index)=>L.marker([treeLat,treeLngs[index]],{icon:createTreeIcon(index+1)}).addTo(map).bindPopup("Approved tree: "+escapeMapHtml(treeCodes[index]||index+1)));
+      if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+        detailMap.textContent="No valid location coordinates were recorded for this application.";
+        detailMap.classList.add("map-location-missing");
+      }else{
+        const map=L.map(detailMap).setView([lat,lng],17);
+        addMapLayers(map);
+        const siteMarker=L.circleMarker([lat,lng],{radius:8,color:"#fff",weight:2,fillColor:siteStatusColor(detailMap.dataset.status),fillOpacity:.95}).addTo(map);
+        siteMarker.bindPopup("Application site: "+escapeMapHtml(detailMap.dataset.status)+"<br>Latitude, longitude: "+lat.toFixed(6)+", "+lng.toFixed(6));
+        if(approved&&radius)L.circle([lat,lng],{radius,color:"#16803c",weight:3,fillColor:"#35a853",fillOpacity:.18}).addTo(map).bindPopup("Officer-approved application radius: "+radius+" metres. This is not a forest boundary.");
+        const treeLats=JSON.parse(detailMap.dataset.trees||"[]"),treeLngs=JSON.parse(detailMap.dataset.treeLngs||"[]"),treeCodes=JSON.parse(detailMap.dataset.treeCodes||"[]");
+        treeLats.forEach((treeLat,index)=>L.marker([treeLat,treeLngs[index]],{icon:createTreeIcon(index+1)}).addTo(map).bindPopup("Approved tree: "+escapeMapHtml(treeCodes[index]||index+1)));
+      }
     }
     const officerMap=document.getElementById("officerMap"),mapDataElement=document.getElementById("officerMapData");
     if(officerMap&&mapDataElement){
@@ -135,12 +179,17 @@ document.addEventListener("DOMContentLoaded",()=>{
       const renderFeatures=()=>{
         siteLayer.clearLayers();boundaryLayer.clearLayers();treeLayer.clearLayers();
         const filter=document.getElementById("mapStatusFilter").value;
-        const visibleApplications=mapData.applications.filter(application=>filter==="all"||application.status===filter);
+        const visibleApplications=mapData.applications.filter(application=>
+          application.lat!==null&&application.lng!==null&&Number.isFinite(Number(application.lat))&&Number.isFinite(Number(application.lng))&&
+          Math.abs(Number(application.lat))<=90&&Math.abs(Number(application.lng))<=180&&
+          (filter==="all"||application.status===filter)
+        );
         visibleApplications.forEach(application=>{
           const point=[Number(application.lat),Number(application.lng)],color=siteStatusColor(application.status);
           const site=L.circleMarker(point,{radius:8,color:"#fff",weight:2,fillColor:color,fillOpacity:.96}).addTo(siteLayer);
           const address=[application.locality,application.district,application.state].filter(Boolean).join(", ");
-          site.bindPopup("<strong>"+escapeMapHtml(application.app_no)+"</strong><br>"+escapeMapHtml(application.species)+"<br>Status: "+escapeMapHtml(application.status)+(address?"<br>"+escapeMapHtml(address):""));
+          const coordinates=Number(application.lat).toFixed(6)+", "+Number(application.lng).toFixed(6);
+          site.bindPopup("<strong>"+escapeMapHtml(application.app_no)+"</strong><br>"+escapeMapHtml(application.species)+"<br>Status: "+escapeMapHtml(application.status)+(address?"<br>"+escapeMapHtml(address):"")+"<br>Latitude, longitude: "+escapeMapHtml(coordinates)+"<br><a href=\"/application/"+encodeURIComponent(application.id)+"\">Open review record →</a>");
           const radius=Number(application.radius);
           if(application.status==="Approved"&&radius>0){
             L.circle(point,{radius,color:"#16803c",weight:3,fillColor:"#35a853",fillOpacity:.16}).addTo(boundaryLayer)
@@ -155,7 +204,9 @@ document.addEventListener("DOMContentLoaded",()=>{
       };
       renderFeatures();
       document.getElementById("mapStatusFilter").addEventListener("change",renderFeatures);
-      const coordinates=mapData.applications.map(application=>[Number(application.lat),Number(application.lng)]);
+      const coordinates=mapData.applications
+        .filter(application=>application.lat!==null&&application.lng!==null&&Number.isFinite(Number(application.lat))&&Number.isFinite(Number(application.lng))&&Math.abs(Number(application.lat))<=90&&Math.abs(Number(application.lng))<=180)
+        .map(application=>[Number(application.lat),Number(application.lng)]);
       if(coordinates.length===1)map.setView(coordinates[0],14);
       else if(coordinates.length>1)map.fitBounds(L.latLngBounds(coordinates).pad(.15),{maxZoom:13});
       else map.setView([22.9734,78.6569],5);
@@ -349,7 +400,7 @@ async function findAddressOnMap(){
       button.textContent=result.display_name||"Unnamed map result";
       button.addEventListener("click",()=>{
         if(window.vanaSetAddressLocation){
-          window.vanaSetAddressLocation(Number(result.lat),Number(result.lng),result.display_name,Number(result.zoom));
+          window.vanaSetAddressLocation(Number(result.lat),Number(result.lng),result.display_name);
           status.textContent="Predicted area selected. Click the map to move the pin to the actual tree, then confirm the pin below.";
         }else status.textContent="The map is unavailable. Try reloading the page or placing the point manually.";
       });

@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from werkzeug.middleware.proxy_fix import ProxyFix
+from contextlib import contextmanager
 import sqlite3, os, uuid, math, json, time
 import re
 
@@ -30,8 +31,15 @@ app.config.update(
 app.config["GEOCODER_URL"]=os.environ.get("VANA_GEOCODER_URL","https://nominatim.openstreetmap.org/search")
 app.config["GEOCODER_USER_AGENT"]=os.environ.get("VANA_GEOCODER_USER_AGENT","VANA-GIS-prototype/1.0")
 
+@contextmanager
 def connect():
-    c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+    c=sqlite3.connect(DB)
+    c.row_factory=sqlite3.Row
+    try:
+        with c:
+            yield c
+    finally:
+        c.close()
 
 def init():
     with connect() as c:
@@ -126,12 +134,18 @@ def home(): return render_template("index.html")
 def track():
     app_no=request.values.get("app_no","").strip().upper()
     result=None
+    history=[]
     searched=False
     if app_no:
         searched=True
         with connect() as c:
-            result=c.execute("SELECT app_no,status,updated FROM applications WHERE app_no=?",(app_no,)).fetchone()
-    return render_template("track.html",app_no=app_no,result=result,searched=searched)
+            result=c.execute("SELECT id,app_no,status,updated FROM applications WHERE app_no=?",(app_no,)).fetchone()
+            if result:
+                history=c.execute(
+                    "SELECT action,created FROM audit WHERE app_id=? ORDER BY id",
+                    (result["id"],)
+                ).fetchall()
+    return render_template("track.html",app_no=app_no,result=result,history=history,searched=searched)
 
 @app.route("/login",methods=["GET","POST"])
 def login():
@@ -425,9 +439,22 @@ def apply():
 @require("officer")
 def officer():
     with connect() as c:
-        rows=c.execute("SELECT * FROM applications ORDER BY id DESC").fetchall()
+        rows=c.execute("""SELECT * FROM applications
+          ORDER BY CASE status
+            WHEN 'Submitted' THEN 0
+            WHEN 'Under review' THEN 1
+            WHEN 'More information required' THEN 2
+            ELSE 3
+          END,
+          CASE WHEN status IN ('Submitted','Under review','More information required') THEN created END,
+          id DESC""").fetchall()
         map_applications=c.execute("""SELECT id,app_no,lat,lng,status,species,radius,state,district,locality
-          FROM applications ORDER BY id DESC""").fetchall()
+          FROM applications
+          WHERE lat IS NOT NULL AND lng IS NOT NULL
+            AND lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180
+          ORDER BY id DESC""").fetchall()
+        location_issues=c.execute("""SELECT COUNT(*) FROM applications
+          WHERE lat IS NULL OR lng IS NULL OR lat NOT BETWEEN -90 AND 90 OR lng NOT BETWEEN -180 AND 180""").fetchone()[0]
         trees=c.execute("""SELECT t.app_id,t.tree_code,t.lat,t.lng,a.status
           FROM approved_trees t JOIN applications a ON a.id=t.app_id
           WHERE a.status='Approved' ORDER BY t.app_id,t.tree_code""").fetchall()
@@ -435,7 +462,8 @@ def officer():
           FROM support_messages s JOIN users u ON u.id=s.user_id ORDER BY s.updated DESC LIMIT 50""").fetchall()
     map_data={
         "applications":[dict(row) for row in map_applications],
-        "trees":[dict(row) for row in trees]
+        "trees":[dict(row) for row in trees],
+        "location_issues":location_issues
     }
     return render_template("officer.html",rows=rows,map_data=map_data,support_rows=support_rows)
 
@@ -453,9 +481,10 @@ def detail(aid):
 @app.route("/application/<int:aid>/decision",methods=["POST"])
 @require("officer")
 def decision(aid):
-    status=request.form["status"]; note=request.form["note"].strip()
-    if status not in {"Approved","Rejected","More information required"} or not note:
-        flash("A decision and written explanation are required."); return redirect(url_for("detail",aid=aid))
+    status=request.form.get("status","").strip()
+    note=request.form.get("note","").strip()
+    if status not in {"Under review","Approved","Rejected","More information required"} or not note:
+        flash("Choose a valid review status and provide an explanation."); return redirect(url_for("detail",aid=aid))
     count=radius=days=None
     with connect() as c:
         a=c.execute("SELECT * FROM applications WHERE id=?",(aid,)).fetchone()

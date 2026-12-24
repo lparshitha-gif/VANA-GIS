@@ -11,6 +11,8 @@
   <section class="dashboard-summary" aria-label="Your application summary">
     <article><span class="eyebrow">TOTAL REQUESTS</span><strong>{{rows|length}}</strong></article>
     <article><span class="eyebrow">AWAITING REVIEW</span><strong>{{rows|selectattr('status','equalto','Submitted')|list|length}}</strong></article>
+    <article><span class="eyebrow">UNDER REVIEW</span><strong>{{rows|selectattr('status','equalto','Under review')|list|length}}</strong></article>
+    <article><span class="eyebrow">MORE INFORMATION REQUIRED</span><strong>{{rows|selectattr('status','equalto','More information required')|list|length}}</strong></article>
     <article><span class="eyebrow">DECISIONS RECORDED</span><strong>{{rows|selectattr('status','in',['Approved','Rejected'])|list|length}}</strong></article>
   </section>
 
@@ -47,12 +49,19 @@
       </div>
       <div class="full">
         <div id="applyMap" class="map small" aria-label="Map for choosing and confirming the tree location"></div>
+        <div class="coordinate-entry">
+          <p><strong>Set the exact map pin</strong><span class="muted">Click the map, use GPS, or enter the tree’s coordinates from a survey.</span></p>
+          <div class="coordinate-fields">
+            <label for="lat">Latitude<input name="lat" id="lat" type="number" min="-90" max="90" step="any" value="{{draft.get('lat','')}}" placeholder="e.g. 11.826631" required></label>
+            <label for="lng">Longitude<input name="lng" id="lng" type="number" min="-180" max="180" step="any" value="{{draft.get('lng','')}}" placeholder="e.g. 78.247063" required></label>
+            <button class="btn secondary" id="setCoordinates" type="button">Show coordinates on map</button>
+          </div>
+          <p id="selectedCoordinates" class="coordinate-readout" aria-live="polite">No tree location selected yet.</p>
+        </div>
         <div class="gis-source-notice" role="note"><strong>Government GIS layers are not connected.</strong><span>Application zones, protected areas, forest boundaries, and buffer zones are unavailable. VANA cannot determine whether this location appears eligible; an authorized officer must verify it using official data.</span></div>
         <p class="muted">Satellite imagery is periodically updated, not live, and is for orientation only. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
         <div id="gisStatus" class="gis-status neutral" role="status">Eligibility is unknown until verified government GIS layers and rules are connected. Select the tree point and confirm it for officer review.</div>
         <label class="check-row location-confirmation"><input type="checkbox" name="location_confirmed" id="locationConfirmed" value="yes" {% if draft.get('location_confirmed') == 'yes' %}checked{% endif %} required><span>I checked the map pin and confirm it marks the actual tree location.</span></label>
-        <input type="hidden" name="lat" id="lat" value="{{draft.get('lat','')}}">
-        <input type="hidden" name="lng" id="lng" value="{{draft.get('lng','')}}">
       </div>
 
       <label class="full" for="photo">Photograph or supporting document <span class="muted">(optional; JPG, PNG, WEBP or PDF)</span><input type="file" name="photo" id="photo" accept=".jpg,.jpeg,.png,.webp,.pdf"></label>
@@ -88,14 +97,14 @@
     {% if rows %}
       <div class="history-filters">
         <label for="citizenRequestSearch">Search your requests<input id="citizenRequestSearch" type="search" placeholder="Application ID, tree, or status"></label>
-        <label for="citizenStatusFilter">Filter by status<select id="citizenStatusFilter"><option value="all">All statuses</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More information required</option></select></label>
+        <label for="citizenStatusFilter">Filter by status<select id="citizenStatusFilter"><option value="all">All statuses</option><option>Submitted</option><option>Under review</option><option>More information required</option><option>Approved</option><option>Rejected</option></select></label>
         <span id="citizenRequestCount" class="muted" aria-live="polite">{{rows|length}} shown</span>
       </div>
     {% endif %}
     <div class="application-grid" id="citizenRequestList">
       {% for a in rows %}
         <article class="application-card citizen-request-card" data-status="{{a.status}}" data-search="{{a.app_no}} {{a.species}} {{a.status}}">
-          <div class="between"><span class="eyebrow">{{a.app_no}}</span><span class="status-pill">{{a.status}}</span></div>
+          <div class="between"><span class="eyebrow">{{a.app_no}}</span><span class="status-pill status-{{a.status|lower|replace(' ','-')}}">{{a.status}}</span></div>
           <h3>{{a.species}} · {{a.tree_count}} tree{% if a.tree_count != 1 %}s{% endif %}</h3>
           <p class="muted">Updated {{a.updated}}</p>
           <div class="card-actions"><a class="btn secondary" href="{{url_for('detail',aid=a.id)}}">View details</a><a href="{{url_for('track',app_no=a.app_no)}}">Track status</a></div>
