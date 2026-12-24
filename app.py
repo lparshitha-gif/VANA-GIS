@@ -59,18 +59,20 @@ def init():
         for column in ("state","district","locality"):
             if column not in columns:
                 c.execute(f"ALTER TABLE applications ADD COLUMN {column} TEXT")
+        
         if os.environ.get("VANA_CREATE_DEMO_USERS") == "1":
-    for name, username, password, role in [
-        ("Demo Citizen", "citizen", "citizen123", "citizen"),
-        ("Demo Officer", "officer", "officer123", "officer")
-    ]:
-        if not c.execute(
-            "SELECT id FROM users WHERE username=?", (username,)
-        ).fetchone():
-            c.execute(
-                "INSERT INTO users(name,username,password,role) VALUES(?,?,?,?)",
-                (name, username, generate_password_hash(password), role)
-            )
+            for name, username, password, role in [
+                ("Demo Citizen", "citizen", "citizen123", "citizen"),
+                ("Demo Officer", "officer", "officer123", "officer")
+            ]:
+                if not c.execute(
+                    "SELECT id FROM users WHERE username=?", (username,)
+                ).fetchone():
+                    c.execute(
+                        "INSERT INTO users(name,username,password,role) VALUES(?,?,?,?)",
+                        (name, username, generate_password_hash(password), role)
+                    )
+
 
 @app.after_request
 def set_security_headers(response):
