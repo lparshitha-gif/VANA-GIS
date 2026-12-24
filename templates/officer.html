@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Officer GIS dashboard · VANA{% endblock %}
+{% block content %}
+<section class="wrap portal">
+  <div class="portal-heading">
+    <div><span class="eyebrow">AUTHORIZED OFFICIAL PORTAL</span><h1>Application control room</h1><p>Review submitted requests, verify location evidence, and record accountable decisions.</p></div>
+    <div class="officer-mark">🏛️<span>OFFICER ACCESS</span></div>
+  </div>
+  <div class="notice notice-info"><strong>Final decision stays with you.</strong> Automated document or location screening does not approve an application. Verify against official GIS and applicable rules before deciding.</div>
+  <nav class="quick-links" aria-label="Officer quick access"><a href="#officerMap">GIS map</a><a href="#applicationQueue">Application queue</a><a href="#supportQueue">Support messages ({{support_rows|length}})</a></nav>
+
+  <section class="dashboard-summary" aria-label="Application overview">
+    <article><span class="eyebrow">TOTAL REQUESTS</span><strong>{{rows|length}}</strong></article>
+    <article><span class="eyebrow">AWAITING REVIEW</span><strong>{{rows|selectattr('status','equalto','Submitted')|list|length}}</strong></article>
+    <article><span class="eyebrow">NEED MORE INFORMATION</span><strong>{{rows|selectattr('status','equalto','More information required')|list|length}}</strong></article>
+    <article><span class="eyebrow">OPEN SUPPORT MESSAGES</span><strong>{{support_rows|selectattr('status','equalto','Open')|list|length}}</strong></article>
+  </section>
+
+  <section class="gis-dashboard panel">
+    <div class="section-heading">
+      <div><span class="eyebrow">GIS WORKSPACE</span><h2>Application locations and approved trees</h2><p>Satellite imagery is periodically updated, not live. The base map is for orientation only.</p></div>
+      <label class="map-filter" for="mapStatusFilter">Filter applications<select id="mapStatusFilter"><option value="all">All statuses</option><option value="Submitted">Submitted</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="More information required">More information required</option></select></label>
+    </div>
+    <div id="officerMap" class="map dashboard-map" role="application" aria-label="Interactive map of application locations and approved tree markers; government GIS layers are not connected"></div>
+    <div class="gis-source-notice" role="note"><strong>Verified government GIS is not connected.</strong><span>Application zones, protected areas, forest boundaries, and buffer zones are unavailable. The dashboard cannot determine application eligibility. Add authoritative jurisdiction-specific data before relying on mapped restrictions.</span></div>
+    <div class="gis-legend" aria-label="Map legend"><strong>Map legend</strong><span><i class="legend-status submitted"></i> Submitted application location</span><span><i class="legend-status approved"></i> Approved application location</span><span><i class="legend-status rejected"></i> Rejected application location</span><span><i class="legend-status more-info"></i> More information required</span><span><i class="legend-boundary approved-boundary"></i> Officer-approved application radius — not a forest boundary</span><span><i class="tree-number-sample">1</i> Approved individual tree</span></div>
+    <p class="map-disclaimer">No artificial restricted-area polygons are displayed. Application radii and tree markers show recorded application decisions only; they do not replace official forest or protected-area boundaries.</p>
+    {% if not rows %}<p class="empty-map-message">No application locations are available yet. Locations will appear here after applications are submitted.</p>{% endif %}
+    <script id="officerMapData" type="application/json">{{map_data|tojson}}</script>
+  </section>
+
+  <div class="monitoring-card panel"><div class="action-icon">📷</div><div><span class="eyebrow">FIELD MONITORING</span><h2>Remote camera feed</h2><p>Not connected. Live video requires an approved camera, secure network connection, and authorized feed endpoint. No live view or recording is active in this prototype.</p></div><span class="connection-pill">● Not connected</span></div>
+  <section class="local-camera-card panel"><div><span class="eyebrow">NO-COST LOCAL DEMO</span><h2>Test this device’s webcam</h2><p>This preview uses the camera attached to this computer only. It cannot show the forest remotely, and video is not uploaded or recorded. Your browser will ask permission when you start it.</p></div><div class="local-camera-controls"><div class="camera-actions"><button class="btn" id="startLocalCamera" type="button">Start local webcam preview</button><button class="btn secondary" id="stopLocalCamera" type="button" disabled>Stop preview</button></div><p id="localCameraStatus" class="muted" role="status">Camera is off.</p><video id="localCameraPreview" class="local-camera-preview" autoplay muted playsinline hidden aria-label="Local webcam preview"></video></div></section>
+
+  <section class="applications-section" id="applicationQueue">
+    <div class="section-heading"><div><span class="eyebrow">REVIEW QUEUE</span><h2>Submitted applications</h2></div><span class="status-pill">{{rows|length}} total</span></div>
+    {% if rows %}<div class="history-filters"><label for="officerRequestSearch">Search applications<input id="officerRequestSearch" type="search" placeholder="ID, applicant, tree, locality"></label><label for="officerStatusFilter">Filter by status<select id="officerStatusFilter"><option value="all">All statuses</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More information required</option></select></label><span id="officerRequestCount" class="muted" aria-live="polite">{{rows|length}} shown</span></div>{% endif %}
+    <div class="tablebox"><table><thead><tr><th>Application ID</th><th>Applicant</th><th>Location</th><th>Species</th><th>Requested</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody id="officerApplicationRows">
+      {% for a in rows %}<tr class="officer-application-row" data-status="{{a.status}}" data-search="{{a.app_no}} {{a.applicant}} {{a.species}} {{a.locality or ''}} {{a.district or ''}} {{a.state or ''}} {{a.status}}"><td><strong>{{a.app_no}}</strong></td><td>{{a.applicant}}{% if a.assisted_by %}<br><span class="muted">Assisted by {{a.assisted_by}}</span>{% endif %}</td><td>{{a.locality or 'Not provided'}}{% if a.district %}, {{a.district}}{% endif %}{% if a.state %}, {{a.state}}{% endif %}</td><td>{{a.species}}</td><td>{{a.tree_count}}</td><td><span class="status-pill">{{a.status}}</span></td><td>{{a.updated}}</td><td><a href="{{url_for('detail',aid=a.id)}}">Review →</a></td></tr>{% else %}<tr><td colspan="8">No applications received.</td></tr>{% endfor %}
+      <tr id="officerRequestEmpty" hidden><td colspan="8">No applications match this search. Change the search text or status filter.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section class="applications-section panel" id="supportQueue">
+    <div class="section-heading"><div><span class="eyebrow">HELP &amp; SUPPORT</span><h2>Citizen messages</h2></div><span class="status-pill">{{support_rows|length}} recent</span></div>
+    {% if support_rows %}
+      <div class="tablebox"><table><thead><tr><th>Subject</th><th>Applicant</th><th>Topic</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody>
+      {% for message in support_rows %}<tr><td>{{message.subject}}</td><td>{{message.applicant}}</td><td>{{message.category}}</td><td><span class="status-pill">{{message.status}}</span></td><td>{{message.updated}}</td><td><a href="{{url_for('support_detail',message_id=message.id)}}">Review →</a></td></tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="muted">No citizen support messages have been received.</p>{% endif %}
+  </section>
+</section>
+{% endblock %}

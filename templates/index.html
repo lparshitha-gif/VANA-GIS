@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}VANA · Tree permission made transparent{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <span class="eyebrow">VOICE-ASSISTED NATURE ADMINISTRATION</span>
+    <h1>Protect trees.<br><em>Make every decision count.</em></h1>
+    <p>One accessible service for residents and authorized government officers—from a location-verified application to a transparent, human-reviewed decision.</p>
+    <div class="hero-actions">
+      <a class="btn" href="{{url_for('login')}}">Start an application</a>
+      <a class="btn secondary" href="{{url_for('track')}}">Track an application</a>
+    </div>
+    <p class="trust-note">No application is automatically approved. Only an authorized officer can decide.</p>
+  </div>
+  <div class="hero-art" role="img" aria-label="Illustration of a green tree and map pin">🌳<span>Protect · Verify · Monitor</span></div>
+</section>
+
+<section class="wrap intro-section" id="about">
+  <span class="eyebrow">ABOUT VANA</span>
+  <h2>A clearer way to request tree-removal permission</h2>
+  <p>VANA helps residents submit location and tree details, follow progress, and provide evidence. Government officers review each request and record the final decision. Maps and automated checks support review; they do not replace official rules or judgment.</p>
+</section>
+
+<section class="wrap map-section" id="public-map">
+  <div class="section-heading">
+    <div><span class="eyebrow">EXPLORE</span><h2>Explore the public map</h2></div>
+    <p>Switch between satellite imagery and a street map. Satellite imagery is periodically updated, not live video. Government boundary layers are not connected, so this map does not show permitted or restricted areas or determine eligibility.</p>
+  </div>
+  <div id="publicMap" class="map" role="application" aria-label="Base map; government GIS boundaries are not connected"></div>
+  <div class="map-legend">
+    <span>Government application zones: unavailable</span>
+    <span>Protected areas, forests and buffers: unavailable</span>
+    <strong>Eligibility is unknown until verified government GIS and rules are connected.</strong>
+  </div>
+  <p class="map-disclaimer">No artificial boundaries are displayed. Base-map imagery is for orientation only and is not an authoritative source for application eligibility.</p>
+</section>
+
+<section class="service-section" id="services">
+  <div class="service-intro">
+    <span class="eyebrow">ONE WEBSITE · TWO ROLE-BASED PORTALS</span>
+    <h2>Services for residents and officials</h2>
+    <p>Large, clear actions work on phones and support assisted access.</p>
+  </div>
+  <div class="service-cards">
+    <a class="service-card" href="{{url_for('login')}}">
+      <span class="action-icon">🗣️</span><span class="eyebrow">FOR RESIDENTS</span>
+      <h3>Apply for permission</h3>
+      <p>Speak or type your request, locate the tree, attach a photo, and review before submission.</p>
+      <b>Open citizen portal →</b>
+    </a>
+    <a class="service-card" href="{{url_for('track')}}">
+      <span class="action-icon">🔎</span><span class="eyebrow">APPLICATION STATUS</span>
+      <h3>Track a request</h3>
+      <p>Check progress by application ID without creating an account.</p>
+      <b>Track by application ID →</b>
+    </a>
+    <a class="service-card" href="{{url_for('login')}}">
+      <span class="action-icon">🏛️</span><span class="eyebrow">FOR OFFICIALS</span>
+      <h3>Review applications</h3>
+      <p>Check location evidence, manage the review queue, and record an explained decision.</p>
+      <b>Open officer portal →</b>
+    </a>
+  </div>
+</section>
+
+<section class="wrap how-it-works" id="how-it-works">
+  <div class="section-heading"><div><span class="eyebrow">HOW IT WORKS</span><h2>From request to decision</h2></div><p>Every application remains pending until an authorized officer decides.</p></div>
+  <ol class="steps-list">
+    <li><span>1</span><div><h3>Describe the tree</h3><p>Enter the species, reason, and locality. Use voice assistance or ask someone to help.</p></div></li>
+    <li><span>2</span><div><h3>Check the map pin</h3><p>Search for an approximate place, move the pin to the tree, and confirm the location.</p></div></li>
+    <li><span>3</span><div><h3>Review and submit</h3><p>Check every answer and attach a supporting photo before submitting.</p></div></li>
+    <li><span>4</span><div><h3>Follow the official review</h3><p>Use your application ID to track status. The final decision is made by an authorized officer.</p></div></li>
+  </ol>
+</section>
+
+<section class="assurance" id="benefits">
+  <div><span class="action-icon">🧭</span><h3>Location evidence</h3><p>Map lookup and pin confirmation make the submitted location easier to review. Predicted areas are not legal determinations.</p></div>
+  <div><span class="action-icon">👩‍⚖️</span><h3>Human decisions</h3><p>Document checks never grant permission automatically. An authorized government officer records the final decision.</p></div>
+  <div><span class="action-icon">📷</span><h3>Evidence and history</h3><p>Attach a tree photo, view application records, and check status updates in the portal.</p></div>
+</section>
+
+<section class="wrap faq-preview">
+  <div class="section-heading"><div><span class="eyebrow">COMMON QUESTIONS</span><h2>Need a quick answer?</h2></div><a href="{{url_for('help_page')}}">See all FAQs →</a></div>
+  <details><summary>Can the map determine whether a tree is eligible?</summary><p>Not yet. Verified government GIS layers and applicable rules are not connected. Eligibility remains unknown until an authorized officer checks the location against authoritative sources.</p></details>
+  <details><summary>Can I track a request without signing in?</summary><p>Yes. Use the application ID on the Track request page. Full application details remain available only in the applicant's account or to an authorized officer.</p></details>
+  <details><summary>Is SMS or a remote camera feed connected?</summary><p>Not in this prototype. Application status is available in the portal; remote monitoring needs approved camera hardware and a secure feed.</p></details>
+</section>
+
+<section class="support-banner" id="contact">
+  <div><span class="eyebrow">HELP &amp; SUPPORT</span><h2>Questions or feedback?</h2><p>Support contact details are not configured in this prototype. Residents can send a message through Help &amp; support; replies appear in the portal.</p></div>
+  <a class="btn" href="{{url_for('help_page')}}">Visit Help &amp; support</a>
+</section>
+{% endblock %}

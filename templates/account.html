@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Account settings · VANA{% endblock %}
+{% block content %}
+<section class="wrap account-page">
+  <div class="page-intro">
+    <span class="eyebrow">ACCOUNT SETTINGS</span>
+    <h1>Your account</h1>
+    <p>Update your profile and password. Your role is managed by the relevant authority.</p>
+  </div>
+  <div class="columns">
+    <section class="panel">
+      <h2>Profile</h2>
+      <form method="post" action="{{url_for('account')}}" class="account-form">
+        <label for="profileName">Display name<input id="profileName" name="name" maxlength="100" value="{{profile_name|default(user.name)}}" required></label>
+        <label for="profileUsername">Username<input id="profileUsername" name="username" minlength="3" maxlength="32" pattern="(?:[A-Za-z0-9_.]|-){3,32}" value="{{profile_username|default(user.username)}}" required></label>
+        <label>Portal role<input value="{{'Citizen' if user.role=='citizen' else 'Authorized government official'}}" readonly></label>
+        <button class="btn">Save profile</button>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Change password</h2>
+      <form method="post" action="{{url_for('change_password')}}" class="account-form">
+        <label for="currentPassword">Current password
+          <span class="password-field"><input id="currentPassword" name="current_password" type="password" autocomplete="current-password" required><button type="button" class="toggle-password" data-toggle-password="currentPassword" aria-label="Show current password">Show</button></span>
+        </label>
+        <label for="newPassword">New password
+          <span class="password-field"><input id="newPassword" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button type="button" class="toggle-password" data-toggle-password="newPassword" aria-label="Show new password">Show</button></span>
+        </label>
+        <label for="confirmPassword">Confirm new password
+          <span class="password-field"><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button type="button" class="toggle-password" data-toggle-password="confirmPassword" aria-label="Show password confirmation">Show</button></span>
+        </label>
+        <button class="btn">Change password</button>
+      </form>
+      <p class="muted">Password reset by email or SMS is not configured. See <a href="{{url_for('help_page')}}#account-access">account recovery help</a>.</p>
+    </section>
+  </div>
+  <section class="notice notice-soft"><strong>Notifications and privacy</strong><p>Application status and officer replies are available in your portal. Email and SMS alerts are not connected. Account deletion is not available in this prototype; retention and deletion policies must be established before production deployment.</p></section>
+</section>
+{% endblock %}

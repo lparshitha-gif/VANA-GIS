@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Create a citizen account · VANA{% endblock %}
+{% block content %}
+<section class="auth">
+  <span class="eyebrow">CITIZEN REGISTRATION</span>
+  <h1>Create your account</h1>
+  <p>Register to apply for permission and follow your requests in one place. You can track an existing request without signing in.</p>
+  <form method="post" class="panel login-form">
+    <label for="name">Your name<input id="name" name="name" autocomplete="name" maxlength="100" value="{{name}}" required></label>
+    <label for="username">Choose a username<input id="username" name="username" autocomplete="username" minlength="3" maxlength="32" pattern="(?:[A-Za-z0-9_.]|-){3,32}" value="{{username}}" aria-describedby="usernameHelp" required></label>
+    <span id="usernameHelp" class="muted">Use 3–32 letters, numbers, dots, underscores or hyphens.</span>
+    <label for="password">Password
+      <span class="password-field"><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button type="button" class="toggle-password" data-toggle-password="password" aria-label="Show password">Show</button></span>
+    </label>
+    <label for="confirmPassword">Confirm password
+      <span class="password-field"><input id="confirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button type="button" class="toggle-password" data-toggle-password="confirmPassword" aria-label="Show confirmation password">Show</button></span>
+    </label>
+    <button class="btn">Create citizen account</button>
+  </form>
+  <div class="notice notice-info"><strong>Officer accounts are not self-registered.</strong> Government officer access must be issued by the relevant authority.</div>
+  <p>Already registered? <a href="{{url_for('login')}}">Sign in</a>.</p>
+</section>
+{% endblock %}

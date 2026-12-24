@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sign in · VANA{% endblock %}
+{% block content %}
+<section class="auth">
+  <span class="eyebrow">ONE PLATFORM · TWO ROLE-BASED PORTALS</span>
+  <h1>Welcome to VANA</h1>
+  <p>Sign in to the portal that matches your role.</p>
+  <form method="post" class="panel login-form">
+    <label for="role">Choose your portal<select id="role" name="role" required>
+      <option value="citizen" {% if role == 'citizen' %}selected{% endif %}>👥 Citizen / பொதுமக்கள்</option>
+      <option value="officer" {% if role == 'officer' %}selected{% endif %}>🏛️ Government official / அரசு அதிகாரி</option>
+    </select></label>
+    <label for="username">Username<input id="username" name="username" autocomplete="username" value="{{username}}" required></label>
+    <label for="password">Password
+      <span class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" class="toggle-password" data-toggle-password="password" aria-label="Show password">Show</button></span>
+    </label>
+    <button class="btn">Continue to portal</button>
+  </form>
+  <p class="form-link"><a href="{{url_for('help_page')}}#account-access">Forgot your password?</a></p>
+  <p class="register-prompt">New to VANA? <a href="{{url_for('register')}}">Create a citizen account</a>.</p>
+  <aside class="demo-access"><strong>Prototype demo accounts</strong><br>Citizen: <code>citizen / citizen123</code><br>Officer: <code>officer / officer123</code></aside>
+  <p class="muted">Government officer access is issued by the relevant authority; it cannot be self-registered. Do not share your password with support staff.</p>
+</section>
+{% endblock %}

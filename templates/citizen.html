@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Citizen portal · VANA{% endblock %}
+{% block content %}
+<section class="wrap portal">
+  <div class="portal-heading">
+    <div><span class="eyebrow">CITIZEN PORTAL</span><h1>Welcome, {{session.name}}</h1><p>Apply at your own pace. You can speak, type, or ask someone you trust to help.</p></div>
+    <div class="hero-actions"><a class="btn secondary" href="{{url_for('track')}}">🔎 Track a request</a><a class="btn secondary" href="{{url_for('help_page')}}">Help &amp; support</a></div>
+  </div>
+  <div class="notice notice-info"><strong>👩‍⚖️ Your request will not be auto-approved.</strong> Map screening is guidance only. An authorized government officer makes the final decision.</div>
+
+  <section class="dashboard-summary" aria-label="Your application summary">
+    <article><span class="eyebrow">TOTAL REQUESTS</span><strong>{{rows|length}}</strong></article>
+    <article><span class="eyebrow">AWAITING REVIEW</span><strong>{{rows|selectattr('status','equalto','Submitted')|list|length}}</strong></article>
+    <article><span class="eyebrow">DECISIONS RECORDED</span><strong>{{rows|selectattr('status','in',['Approved','Rejected'])|list|length}}</strong></article>
+  </section>
+
+  <section class="panel application-panel" id="new-application">
+    <div class="section-heading">
+      <div><span class="eyebrow">NEW APPLICATION · REVIEW BEFORE SENDING</span><h2>Tell us about the tree</h2></div>
+      <div class="voice-assistant-actions">
+        <button class="btn voice-btn" id="startVoiceGuide" type="button" onclick="startVoiceGuide()">🎙️ Start voice guide</button>
+        <button class="btn secondary voice-btn" id="stopVoiceGuide" type="button" onclick="stopVoiceGuide()" disabled>⏹ Stop voice guide</button>
+      </div>
+    </div>
+    <ol class="form-progress" aria-label="Application steps"><li class="current">1. Details</li><li>2. Location and evidence</li><li>3. Review and submit</li></ol>
+    <div class="voice-controls">
+      <label for="voiceLanguage">Voice language<select id="voiceLanguage"><option value="en-IN">English</option><option value="ta-IN">தமிழ்</option></select></label>
+      <p id="voiceStatus" class="muted" role="status">Choose a language, then focus a field to hear its spoken prompt. Use the voice guide to dictate answers.</p>
+    </div>
+    <form id="applicationForm" action="{{url_for('apply')}}" method="post" enctype="multipart/form-data" class="formgrid">
+      <label for="species">Tree species <span class="required">Required</span><input name="species" id="species" autocomplete="off" placeholder="For example, neem" value="{{draft.get('species','')}}" required></label>
+      <label for="tree_count">Number of trees <span class="required">Required</span><input name="tree_count" id="tree_count" type="number" min="1" max="100" value="{{draft.get('tree_count','1')}}" required></label>
+      <label class="full" for="reason">Why do you need to remove the tree? <span class="required">Required</span><textarea name="reason" id="reason" placeholder="Describe the reason in your own words" required>{{draft.get('reason','')}}</textarea></label>
+      <label for="phone">Contact phone <span class="muted">(optional)</span><input name="phone" id="phone" type="tel" autocomplete="tel" placeholder="For contact about your request" value="{{draft.get('phone','')}}"></label>
+      <label for="state">State (India) <span class="required">Required</span><input name="state" id="state" maxlength="100" autocomplete="address-level1" value="{{draft.get('state','')}}" required></label>
+      <label for="district">District <span class="required">Required</span><input name="district" id="district" maxlength="100" autocomplete="address-level2" value="{{draft.get('district','')}}" required></label>
+      <label class="full" for="locality">Area or locality <span class="required">Required</span><input name="locality" id="locality" maxlength="160" placeholder="For example, neighbourhood, village, or ward" value="{{draft.get('locality','')}}" required></label>
+
+      <div class="full address-lookup">
+        <div class="location-actions">
+          <button class="btn secondary" id="findAddress" type="button" onclick="findAddressOnMap()">🔎 Find area on map</button>
+          <button class="btn secondary" type="button" onclick="useMyLocation()">📍 Use my location</button>
+          <span class="muted">You can also click the map to place the pin.</span>
+        </div>
+        <p class="muted">When you search, VANA sends only these location fields to OpenStreetMap Nominatim. Do not enter names, phone numbers, or other personal details. Search results are approximate; verify the pin at the tree. <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener noreferrer">Nominatim usage policy</a>.</p>
+        <div id="addressResults" class="address-results" aria-live="polite"></div>
+      </div>
+      <div class="full">
+        <div id="applyMap" class="map small" aria-label="Map for choosing and confirming the tree location"></div>
+        <div class="gis-source-notice" role="note"><strong>Government GIS layers are not connected.</strong><span>Application zones, protected areas, forest boundaries, and buffer zones are unavailable. VANA cannot determine whether this location appears eligible; an authorized officer must verify it using official data.</span></div>
+        <p class="muted">Satellite imagery is periodically updated, not live, and is for orientation only. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
+        <div id="gisStatus" class="gis-status neutral" role="status">Eligibility is unknown until verified government GIS layers and rules are connected. Select the tree point and confirm it for officer review.</div>
+        <label class="check-row location-confirmation"><input type="checkbox" name="location_confirmed" id="locationConfirmed" value="yes" {% if draft.get('location_confirmed') == 'yes' %}checked{% endif %} required><span>I checked the map pin and confirm it marks the actual tree location.</span></label>
+        <input type="hidden" name="lat" id="lat" value="{{draft.get('lat','')}}">
+        <input type="hidden" name="lng" id="lng" value="{{draft.get('lng','')}}">
+      </div>
+
+      <label class="full" for="photo">Photograph or supporting document <span class="muted">(optional; JPG, PNG, WEBP or PDF)</span><input type="file" name="photo" id="photo" accept=".jpg,.jpeg,.png,.webp,.pdf"></label>
+      <p class="full muted">If a form error occurs, reselect any file you attached; browsers do not restore file selections for privacy.</p>
+      <section class="full tree-camera-capture" aria-labelledby="treeCameraHeading">
+        <div><span class="eyebrow">TREE PHOTO</span><h3 id="treeCameraHeading">Capture a photo for officer review</h3><p class="muted">Point your device camera at the tree. The camera starts only when you choose to start it. The photo is attached when you submit; no live video is sent.</p></div>
+        <div class="tree-camera-controls">
+          <div class="camera-actions"><button class="btn secondary" id="startTreeCamera" type="button">Start camera</button><button class="btn" id="captureTreePhoto" type="button" disabled>Capture tree photo</button><button class="btn secondary" id="stopTreeCamera" type="button" disabled>Stop camera</button></div>
+          <p id="treeCameraStatus" class="muted" role="status">Camera is off. You can also attach a photo using the file picker above.</p>
+          <video id="treeCameraPreview" class="tree-camera-preview" autoplay muted playsinline hidden aria-label="Camera preview of the tree"></video>
+          <img id="capturedTreePhoto" class="captured-tree-photo" alt="Captured tree photo preview" hidden>
+        </div>
+      </section>
+
+      <fieldset class="full assistance">
+        <legend>Are you getting help with this application?</legend>
+        <label class="check-row"><input type="checkbox" name="assisted" id="assisted" value="yes" {% if draft.get('assisted') %}checked{% endif %}><span>A family member or help-centre operator is helping me submit this request.</span></label>
+        <label id="helperNameWrap" {% if not draft.get('assisted') %}hidden{% endif %}>Name of helper<input name="assisted_by" id="assistedBy" maxlength="120" placeholder="Enter helper's name" value="{{draft.get('assisted_by','')}}"></label>
+      </fieldset>
+      <div class="full notice notice-soft"><strong>Application updates</strong><p>Email and SMS are not connected in this prototype. Your application ID and portal show the latest status; officer replies to support messages appear under Help &amp; support.</p></div>
+      <div class="full review-actions"><button class="btn" type="button" onclick="reviewApplication()">Review my answers</button><span class="muted">Review and confirm before the application is sent.</span></div>
+      <section class="full review-panel" id="reviewPanel" hidden aria-live="polite">
+        <h3>Check your application</h3><div id="reviewSummary"></div>
+        <label class="check-row confirm-row"><input type="checkbox" id="confirmApplication"><span>I have checked these details and want to submit this application.</span></label>
+        <button class="btn" id="submitApplication" type="submit" disabled>Submit application</button>
+        <p class="muted">Submitting creates a request for officer review only; it does not grant permission to cut a tree.</p>
+      </section>
+    </form>
+  </section>
+
+  <section class="applications-section">
+    <div class="section-heading"><div><span class="eyebrow">YOUR REQUESTS</span><h2>Application progress</h2></div><a href="{{url_for('track')}}">Track by ID →</a></div>
+    {% if rows %}
+      <div class="history-filters">
+        <label for="citizenRequestSearch">Search your requests<input id="citizenRequestSearch" type="search" placeholder="Application ID, tree, or status"></label>
+        <label for="citizenStatusFilter">Filter by status<select id="citizenStatusFilter"><option value="all">All statuses</option><option>Submitted</option><option>Approved</option><option>Rejected</option><option>More information required</option></select></label>
+        <span id="citizenRequestCount" class="muted" aria-live="polite">{{rows|length}} shown</span>
+      </div>
+    {% endif %}
+    <div class="application-grid" id="citizenRequestList">
+      {% for a in rows %}
+        <article class="application-card citizen-request-card" data-status="{{a.status}}" data-search="{{a.app_no}} {{a.species}} {{a.status}}">
+          <div class="between"><span class="eyebrow">{{a.app_no}}</span><span class="status-pill">{{a.status}}</span></div>
+          <h3>{{a.species}} · {{a.tree_count}} tree{% if a.tree_count != 1 %}s{% endif %}</h3>
+          <p class="muted">Updated {{a.updated}}</p>
+          <div class="card-actions"><a class="btn secondary" href="{{url_for('detail',aid=a.id)}}">View details</a><a href="{{url_for('track',app_no=a.app_no)}}">Track status</a></div>
+        </article>
+      {% else %}
+        <div class="empty-state"><span class="action-icon">🌱</span><h3>No requests yet</h3><p>Your submitted applications will appear here with their latest status.</p><a class="btn" href="#new-application">Start your first application</a></div>
+      {% endfor %}
+      <p id="citizenRequestEmpty" class="empty-state" hidden>No requests match your search. Change the search text or status filter.</p>
+    </div>
+  </section>
+</section>
+{% endblock %}

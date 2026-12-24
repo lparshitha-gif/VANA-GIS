@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+vana.db
+static/uploads/*
+!static/uploads/.gitkeep

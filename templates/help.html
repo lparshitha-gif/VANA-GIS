@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Help &amp; support · VANA{% endblock %}
+{% block content %}
+<section class="wrap help-page">
+  <div class="page-intro">
+    <span class="eyebrow">HELP &amp; SUPPORT</span>
+    <h1>How can we help?</h1>
+    <p>Find answers below or send feedback to the officer team. Support contact details and email/SMS alerts are not configured in this prototype.</p>
+  </div>
+
+  <section class="panel faq-list" id="faqs">
+    <span class="eyebrow">FREQUENTLY ASKED QUESTIONS</span>
+    <details><summary>Can the map determine whether a tree is eligible?</summary><p>Not yet. Verified government GIS layers and applicable rules are not connected, so eligibility remains unknown. An authorized officer must check the location against authoritative sources.</p></details>
+    <details><summary>How do I find the tree location?</summary><p>Enter state, district, and locality, then search for an approximate match. Choose the closest result, click the map at the tree, and confirm the pin. You can also use device location. Address search sends only those location fields to the configured geocoder.</p></details>
+    <details><summary>Can I submit by voice?</summary><p>Use Start voice guide and Stop voice guide on the citizen form. Check every recognized answer and use the manual fields if speech recognition is unavailable or incorrect.</p></details>
+    <details><summary>Can I track a request without an account?</summary><p>Yes. Choose Track request and enter the application ID. Full details are restricted to the applicant and authorized officers.</p></details>
+    <details><summary>Is the camera feed live or remote?</summary><p>The applicant camera can capture a still photo for review. The officer webcam preview is local to that computer. Neither is a remote forest feed; the remote feed is not connected.</p></details>
+    <details id="account-access"><summary>How do I reset a forgotten password?</summary><p>Password reset is not configured because this prototype has no verified recovery contact or email/SMS service. Contact the authority that issued your account. Never send your password in a support message.</p></details>
+    <details><summary>Will I receive SMS or email updates?</summary><p>No. External notifications are not connected. Check your portal and this Help &amp; support page for status updates and officer replies.</p></details>
+  </section>
+
+  {% if session.get('role') == 'citizen' %}
+    <section class="panel support-form-panel" id="send-feedback">
+      <span class="eyebrow">SEND FEEDBACK OR A COMPLAINT</span>
+      <h2>Message the officer team</h2>
+      <p class="muted">Messages are visible to authorized officers and your account. There is no promised response time or email/SMS alert in this prototype. Do not include passwords or sensitive identity details.</p>
+      <form method="post" action="{{url_for('submit_support_message')}}" class="support-form">
+        <label for="supportCategory">Topic<select id="supportCategory" name="category" required>
+          <option value="">Choose a topic</option>
+          {% for category in ['Application','Account access','Map or location','Other'] %}
+            <option value="{{category}}" {% if draft.get('category') == category %}selected{% endif %}>{{category}}</option>
+          {% endfor %}
+        </select></label>
+        <label for="supportSubject">Subject<input id="supportSubject" name="subject" maxlength="120" value="{{draft.get('subject','')}}" required></label>
+        <label for="supportAppNo">Application ID <span class="muted">(optional; only your own requests)</span><input id="supportAppNo" name="app_no" value="{{draft.get('app_no','')}}" maxlength="20" placeholder="VANA-XXXXXXXX"></label>
+        <label for="supportMessage">Message<textarea id="supportMessage" name="message" maxlength="3000" required>{{draft.get('message','')}}</textarea></label>
+        <button class="btn">Send message</button>
+      </form>
+    </section>
+
+    <section class="panel support-history">
+      <div class="section-heading"><div><span class="eyebrow">YOUR MESSAGES</span><h2>Replies and status</h2></div><span class="status-pill">{{messages|length}} total</span></div>
+      {% for message in messages %}
+        <article class="support-entry">
+          <div class="between"><strong>{{message.subject}}</strong><span class="status-pill">{{message.status}}</span></div>
+          <p class="muted">{{message.category}}{% if message.app_no %} · {{message.app_no}}{% endif %} · Updated {{message.updated}}</p>
+          <p>{{message.message}}</p>
+          {% if message.reply %}<div class="support-reply"><strong>Officer reply</strong><p>{{message.reply}}</p></div>{% endif %}
+        </article>
+      {% else %}
+        <p class="muted">You have not sent a support message yet.</p>
+      {% endfor %}
+    </section>
+  {% elif session.get('role') == 'officer' %}
+    <div class="notice notice-info"><strong>Officer support queue</strong><p>Open your portal to review and answer citizen messages.</p><a href="{{url_for('officer')}}">Open officer portal →</a></div>
+  {% else %}
+    <section class="panel support-form-panel">
+      <h2>Send a support message</h2>
+      <p>Sign in to send a message and see officer replies. Application status tracking does not require an account.</p>
+      <a class="btn" href="{{url_for('login')}}">Sign in to contact support</a>
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

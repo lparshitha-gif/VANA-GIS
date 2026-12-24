@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Support message · VANA{% endblock %}
+{% block content %}
+<section class="wrap support-detail">
+  <a class="back-link" href="{{url_for('officer')}}">← Back to officer portal</a>
+  <span class="eyebrow">CITIZEN SUPPORT</span>
+  <h1>{{message.subject}}</h1>
+  <p class="status-pill">{{message.status}}</p>
+  <dl class="detail-list">
+    <dt>Applicant</dt><dd>{{message.applicant}}</dd>
+    <dt>Topic</dt><dd>{{message.category}}</dd>
+    <dt>Application ID</dt><dd>{{message.app_no or 'Not provided'}}</dd>
+    <dt>Submitted</dt><dd>{{message.created}}</dd>
+    <dt>Message</dt><dd>{{message.message}}</dd>
+    {% if message.reply %}<dt>Previous reply</dt><dd>{{message.reply}}</dd>{% endif %}
+  </dl>
+  <section class="panel">
+    <h2>Reply to the citizen</h2>
+    <p class="muted">The reply appears in the citizen’s Help &amp; support page. No email or SMS notification is sent.</p>
+    <form method="post" class="support-form">
+      <label for="supportReply">Officer reply<textarea id="supportReply" name="reply" maxlength="3000" required>{{message.reply}}</textarea></label>
+      <button class="btn">Save reply</button>
+    </form>
+  </section>
+</section>
+{% endblock %}
